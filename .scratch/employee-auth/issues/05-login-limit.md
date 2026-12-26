@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (Create an employee and log in).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] After five failed attempts, the sixth for the same username and IP gets `429 too_many_attempts`, even with the correct password, and the password is not checked.
 - [ ] The window starts at the first failure and lasts 15 minutes. Refused attempts do not extend it, and login works again once it ends.
