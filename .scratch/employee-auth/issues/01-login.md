@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The project's first migration creates employees and sessions; it is applied with the existing migration script, and tests use the real migrations.
 - [ ] `npm run employee:create` asks for the username, name and password. The password prompt is hidden and asks for confirmation; a password is never accepted as an argument.
