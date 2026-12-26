@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (Create an employee and log in).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The public routes are registered before a global authentication guard, and all other routes after it.
 - [ ] A request with a missing, unknown or expired session gets `401 unauthenticated`.
