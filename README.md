@@ -1,6 +1,6 @@
 # inventory-api
 
-Inventory API for a small shop. Employees can log in and see who they are;
+Inventory API for a small shop. Employees can log in, see who they are and log out;
 there is no inventory functionality yet.
 
 Stack: TypeScript, Express, Drizzle ORM, SQLite (`better-sqlite3`).
@@ -72,7 +72,8 @@ local development.
 
 Every endpoint requires a session unless it is explicitly public. The only public endpoints
 are `GET /health` and `POST /auth/login`. Clients authenticate with the `session` cookie
-that login sets. A session ends exactly seven days after login; using it does not extend it.
+that login sets. A session ends exactly seven days after login, or earlier on logout; using it
+does not extend it.
 
 Without a valid session, every other path returns `401 {"error":"unauthenticated"}`, even if
 the path does not exist or the request body is malformed. With a valid session, an unknown
@@ -99,7 +100,7 @@ health check is the exception and keeps its own format.
 | Status | `error`               | Meaning                                              |
 | ------ | --------------------- | ---------------------------------------------------- |
 | `400`  | `invalid_request`     | The request is invalid, for example malformed JSON   |
-| `401`  | `unauthenticated`     | The session is missing, unknown or expired           |
+| `401`  | `unauthenticated`     | The session is missing, unknown, ended or expired    |
 | `401`  | `invalid_credentials` | Login failed: unknown username or wrong password     |
 | `404`  | `not_found`           | Unknown path, requested with a valid session         |
 | `500`  | `internal_error`      | Unexpected error; details are only in the server log |
@@ -127,7 +128,16 @@ curl -i http://localhost:3000/auth/login \
 - `401 {"error":"invalid_credentials"}`: unknown username or wrong password.
 - `500 {"error":"internal_error"}`: unexpected error; details are only in the server log.
 
-An employee can have several sessions at once.
+An employee can have several sessions at once. A successful login that carries the cookie of
+an existing session replaces that session; a failed login leaves it working. Every successful
+login also deletes all expired sessions from the database.
+
+## Logout
+
+`POST /auth/logout` ends the current session. The employee's other sessions keep working.
+
+- `204`: logged out. The session is deleted and the `session` cookie is cleared.
+- `401 {"error":"unauthenticated"}`: no valid session.
 
 ## Current employee
 

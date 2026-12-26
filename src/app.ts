@@ -2,7 +2,7 @@ import express from "express";
 import { requireSession } from "./authentication.js";
 import type { Db } from "./db/client.js";
 import { errorHandler, notFoundHandler } from "./errors.js";
-import { currentEmployeeRouter, loginRouter } from "./routes/auth.js";
+import { currentEmployeeRouter, loginRouter, logoutRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
 
 export interface AppSettings {
@@ -20,6 +20,7 @@ export function createApp(db: Db, { cookieSecure = true }: AppSettings = {}) {
   app.use(requireSession(db));
 
   app.use(currentEmployeeRouter());
+  app.use(logoutRouter(db, { cookieSecure }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -1,9 +1,19 @@
-import express, { Router } from "express";
+import express, { Router, type CookieOptions } from "express";
+import { readSessionToken } from "../authentication.js";
 import type { Db } from "../db/client.js";
 import { verifyCredentials } from "../employees.js";
-import { createSession, sessionCookieName, sessionLifetimeMs } from "../sessions.js";
+import { createSession, deleteSession, sessionCookieName, sessionLifetimeMs } from "../sessions.js";
 
-export function loginRouter(db: Db, { cookieSecure }: { cookieSecure: boolean }) {
+interface CookieSettings {
+  cookieSecure: boolean;
+}
+
+/** Browsers clear a cookie reliably only when these match the ones it was set with. */
+function sessionCookieAttributes({ cookieSecure }: CookieSettings): CookieOptions {
+  return { httpOnly: true, sameSite: "lax", path: "/", secure: cookieSecure };
+}
+
+export function loginRouter(db: Db, settings: CookieSettings) {
   const router = Router();
 
   router.post("/auth/login", express.json(), async (req, res) => {
@@ -19,12 +29,9 @@ export function loginRouter(db: Db, { cookieSecure }: { cookieSecure: boolean })
       return;
     }
 
-    res.cookie(sessionCookieName, createSession(db, employee.id), {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
+    res.cookie(sessionCookieName, createSession(db, employee.id, readSessionToken(req)), {
+      ...sessionCookieAttributes(settings),
       maxAge: sessionLifetimeMs,
-      secure: cookieSecure,
     });
     res.json({ id: employee.id, username: employee.username, name: employee.name });
   });
@@ -39,6 +46,19 @@ export function currentEmployeeRouter() {
   router.get("/auth/me", (req, res) => {
     const { id, username, name } = req.employee;
     res.json({ id, username, name });
+  });
+
+  return router;
+}
+
+/** Register it after the guard. */
+export function logoutRouter(db: Db, settings: CookieSettings) {
+  const router = Router();
+
+  router.post("/auth/logout", (req, res) => {
+    deleteSession(db, req.session.tokenHash);
+    res.clearCookie(sessionCookieName, sessionCookieAttributes(settings));
+    res.status(204).end();
   });
 
   return router;
