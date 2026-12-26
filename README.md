@@ -40,6 +40,21 @@ terminal; piped input is refused.
 - Name: must not be blank.
 - Password: 12–128 characters.
 
+Three more commands manage existing employees. Each asks for the username, needs an
+interactive terminal, and exits with a non-zero code if there is no such employee:
+
+- `npm run employee:set-password` sets a new password, for example when an employee forgot
+  theirs. It asks for the password like `employee:create` and applies the same rules. The old
+  password stops working and all of the employee's sessions end immediately. It does not
+  activate a deactivated employee.
+- `npm run employee:deactivate` removes the access of an employee who left. All of their
+  sessions end immediately and they cannot log in. Their record is kept and their username
+  stays taken.
+- `npm run employee:activate` lets a deactivated employee log in again with their existing
+  password. Sessions that ended on deactivation stay ended.
+
+The commands can be used while the server is running.
+
 ## Commands
 
 | Command               | What it does                               |
@@ -52,6 +67,9 @@ terminal; piped input is refused.
 | `npm run db:generate` | Generate a migration from `src/db/schema.ts` |
 | `npm run db:migrate`  | Apply migrations                           |
 | `npm run employee:create` | Create an employee                     |
+| `npm run employee:set-password` | Set a new password and end the employee's sessions |
+| `npm run employee:deactivate` | End the employee's sessions and prevent login |
+| `npm run employee:activate` | Let a deactivated employee log in again |
 
 ## Configuration
 
@@ -72,8 +90,8 @@ local development.
 
 Every endpoint requires a session unless it is explicitly public. The only public endpoints
 are `GET /health` and `POST /auth/login`. Clients authenticate with the `session` cookie
-that login sets. A session ends exactly seven days after login, or earlier on logout; using it
-does not extend it.
+that login sets. A session ends exactly seven days after login, or earlier on logout, password
+reset or deactivation; using it does not extend it.
 
 Without a valid session, every other path returns `401 {"error":"unauthenticated"}`, even if
 the path does not exist or the request body is malformed. With a valid session, an unknown
@@ -101,7 +119,7 @@ health check is the exception and keeps its own format.
 | ------ | --------------------- | ---------------------------------------------------- |
 | `400`  | `invalid_request`     | The request is invalid, for example malformed JSON   |
 | `401`  | `unauthenticated`     | The session is missing, unknown, ended or expired    |
-| `401`  | `invalid_credentials` | Login failed: unknown username or wrong password     |
+| `401`  | `invalid_credentials` | Login failed: unknown username, wrong password or deactivated employee |
 | `404`  | `not_found`           | Unknown path, requested with a valid session         |
 | `500`  | `internal_error`      | Unexpected error; details are only in the server log |
 
@@ -125,7 +143,8 @@ curl -i http://localhost:3000/auth/login \
 - `200 {"id":1,"username":"olena.k","name":"Olena Koval"}`: logged in. The `session` cookie
   holds the session token and lasts seven days.
 - `400 {"error":"invalid_request"}`: malformed JSON, or a field is missing or not a string.
-- `401 {"error":"invalid_credentials"}`: unknown username or wrong password.
+- `401 {"error":"invalid_credentials"}`: unknown username, wrong password or deactivated employee.
+  The response does not say which.
 - `500 {"error":"internal_error"}`: unexpected error; details are only in the server log.
 
 An employee can have several sessions at once. A successful login that carries the cookie of

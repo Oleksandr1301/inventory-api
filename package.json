@@ -14,7 +14,10 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "employee:create": "tsx src/commands/employee-create.ts"
+    "employee:create": "tsx src/commands/employee-create.ts",
+    "employee:set-password": "tsx src/commands/employee-set-password.ts",
+    "employee:deactivate": "tsx src/commands/employee-deactivate.ts",
+    "employee:activate": "tsx src/commands/employee-activate.ts"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

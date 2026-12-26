@@ -24,12 +24,13 @@ export function loginRouter(db: Db, settings: CookieSettings) {
     }
 
     const employee = await verifyCredentials(db, username, password);
-    if (!employee) {
+    const token = employee && createSession(db, employee, readSessionToken(req));
+    if (!token) {
       res.status(401).json({ error: "invalid_credentials" });
       return;
     }
 
-    res.cookie(sessionCookieName, createSession(db, employee.id, readSessionToken(req)), {
+    res.cookie(sessionCookieName, token, {
       ...sessionCookieAttributes(settings),
       maxAge: sessionLifetimeMs,
     });
