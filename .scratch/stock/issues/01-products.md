@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The login helper inside the existing protection tests is shared, so the new tests can use it; existing tests still pass.
 - [ ] An employee can create, list, get and change products as described in the spec's API contract. Product responses contain `stock` (`0` for now) and `archived` (`false` for now).
