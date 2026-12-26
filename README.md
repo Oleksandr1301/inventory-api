@@ -80,11 +80,23 @@ Set as environment variables or in a `.env` file. Environment variables win.
 | `PORT`          | `3000`                |
 | `DATABASE_PATH` | `./data/inventory.db` |
 | `COOKIE_SECURE` | `true`                |
+| `TRUST_PROXY`   | `0`                   |
 
 `COOKIE_SECURE` is `true` or `false`; an empty value means the default, and anything else
 stops the server at startup. When it is `true`, browsers send the session cookie only over HTTPS. Over plain HTTP, login still
 returns `200`, but the browser may silently drop the cookie. Set it to `false` only for
 local development.
+
+`TRUST_PROXY` is the number of trusted reverse proxies in front of the server. It decides which
+IP address the [login attempt limit](#login-attempt-limit) sees. An empty value means the
+default, and anything but a non-negative integer stops the server at startup. Set it to the
+exact number:
+
+- **Too low**, such as leaving it at `0` behind a proxy: all clients appear to share the proxy's
+  IP address, so anyone can lock an employee out by repeatedly failing to log in with their
+  username.
+- **Too high**, such as `1` without a proxy: clients can forge their IP address with the
+  `X-Forwarded-For` header and avoid the limit.
 
 ## Authentication
 
@@ -121,6 +133,7 @@ health check is the exception and keeps its own format.
 | `401`  | `unauthenticated`     | The session is missing, unknown, ended or expired    |
 | `401`  | `invalid_credentials` | Login failed: unknown username, wrong password or deactivated employee |
 | `404`  | `not_found`           | Unknown path, requested with a valid session         |
+| `429`  | `too_many_attempts`   | Too many failed logins; try again later              |
 | `500`  | `internal_error`      | Unexpected error; details are only in the server log |
 
 ## Health check
@@ -145,11 +158,26 @@ curl -i http://localhost:3000/auth/login \
 - `400 {"error":"invalid_request"}`: malformed JSON, or a field is missing or not a string.
 - `401 {"error":"invalid_credentials"}`: unknown username, wrong password or deactivated employee.
   The response does not say which.
+- `429 {"error":"too_many_attempts"}`: the limit below is reached. The password was not checked.
 - `500 {"error":"internal_error"}`: unexpected error; details are only in the server log.
 
 An employee can have several sessions at once. A successful login that carries the cookie of
 an existing session replaces that session; a failed login leaves it working. Every successful
 login also deletes all expired sessions from the database.
+
+### Login attempt limit
+
+Five failed logins are allowed for the same username from the same IP address in 15 minutes.
+Further attempts get `429`, even with the correct password, until 15 minutes have passed since
+the first failure. Refused attempts do not extend that time.
+
+- A successful login clears the counter.
+- Letter case in the username is ignored. Unknown usernames count like existing ones.
+- Attempts still being checked count too, so parallel requests cannot exceed the limit.
+- Requests rejected as `invalid_request` do not count.
+- Counters are kept in memory, so a restart clears them and server processes do not share them.
+
+Behind a reverse proxy, set `TRUST_PROXY` (see [Configuration](#configuration)).
 
 ## Logout
 

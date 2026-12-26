@@ -2,6 +2,7 @@ import express, { Router, type CookieOptions } from "express";
 import { readSessionToken } from "../authentication.js";
 import type { Db } from "../db/client.js";
 import { verifyCredentials } from "../employees.js";
+import { createLoginLimiter } from "../login-limiter.js";
 import { createSession, deleteSession, sessionCookieName, sessionLifetimeMs } from "../sessions.js";
 
 interface CookieSettings {
@@ -15,6 +16,7 @@ function sessionCookieAttributes({ cookieSecure }: CookieSettings): CookieOption
 
 export function loginRouter(db: Db, settings: CookieSettings) {
   const router = Router();
+  const limiter = createLoginLimiter();
 
   router.post("/auth/login", express.json(), async (req, res) => {
     const { username, password } = req.body ?? {};
@@ -23,13 +25,21 @@ export function loginRouter(db: Db, settings: CookieSettings) {
       return;
     }
 
-    const employee = await verifyCredentials(db, username, password);
-    const token = employee && createSession(db, employee, readSessionToken(req));
-    if (!token) {
+    const attempt = await limiter.attempt(username, req.ip, async () => {
+      const employee = await verifyCredentials(db, username, password);
+      const token = employee && createSession(db, employee, readSessionToken(req));
+      return token ? { employee, token } : undefined;
+    });
+    if (attempt.refused) {
+      res.status(429).json({ error: "too_many_attempts" });
+      return;
+    }
+    if (!attempt.result) {
       res.status(401).json({ error: "invalid_credentials" });
       return;
     }
 
+    const { employee, token } = attempt.result;
     res.cookie(sessionCookieName, token, {
       ...sessionCookieAttributes(settings),
       maxAge: sessionLifetimeMs,

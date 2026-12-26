@@ -11,8 +11,16 @@ function readBoolean(name: string, defaultValue: boolean): boolean {
   throw new Error(`${name} must be "true" or "false", got "${value}"`);
 }
 
+function readCount(name: string, defaultValue: number): number {
+  const value = process.env[name];
+  if (!value) return defaultValue;
+  if (/^\d+$/.test(value)) return Number(value);
+  throw new Error(`${name} must be a non-negative integer, got "${value}"`);
+}
+
 export const config = {
   port: Number(process.env.PORT || 3000),
   databasePath: process.env.DATABASE_PATH || "./data/inventory.db",
   cookieSecure: readBoolean("COOKIE_SECURE", true),
+  trustProxy: readCount("TRUST_PROXY", 0),
 };

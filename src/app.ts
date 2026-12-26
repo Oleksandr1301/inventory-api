@@ -8,10 +8,13 @@ import { healthRouter } from "./routes/health.js";
 export interface AppSettings {
   /** Whether browsers may send the session cookie only over HTTPS. */
   cookieSecure?: boolean;
+  /** How many trusted reverse proxies are in front of the app. Determines the client IP. */
+  trustProxy?: number;
 }
 
-export function createApp(db: Db, { cookieSecure = true }: AppSettings = {}) {
+export function createApp(db: Db, { cookieSecure = true, trustProxy = 0 }: AppSettings = {}) {
   const app = express();
+  app.set("trust proxy", trustProxy);
 
   // Public routes. Everything after the guard requires a session.
   app.use(healthRouter(db));
