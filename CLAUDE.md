@@ -4,6 +4,8 @@
 
 Issues and specs live as local markdown files under `.scratch/<feature-slug>/`. See `docs/agents/issue-tracker.md`.
 
+Completed features: `.scratch/employee-auth/`. Learn how they work from the code, `README.md`, `GLOSSARY.md` and `docs/adr/`; do not read their specs or tickets unless the user asks.
+
 ### Triage labels
 
 The five default roles: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
