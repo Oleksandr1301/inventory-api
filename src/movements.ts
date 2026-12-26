@@ -5,7 +5,11 @@ import { findProductWithStock, type Product } from "./products.js";
 import { fromThousandths, toThousandths } from "./quantities.js";
 import type { SessionWithEmployee } from "./sessions.js";
 
-type MovementErrorCode = "invalid_movement" | "insufficient_stock" | "invalid_page";
+type MovementErrorCode =
+  | "invalid_movement"
+  | "product_archived"
+  | "insufficient_stock"
+  | "invalid_page";
 
 /** A movement was refused and not recorded, or a requested page of movements is invalid. */
 export class MovementError extends Error {
@@ -73,13 +77,14 @@ export function recordMovement(
   author: Author,
   input: MovementInput,
 ) {
-  // Immediate, so that no other process can change the stock or the unit between the checks and
-  // the insert.
+  // Immediate, so that no other process can change the stock or the unit or archive the product
+  // between the checks and the insert.
   return db.transaction(
     (tx) => {
       const { product, stockThousandths } = findProductWithStock(tx, productId);
       const quantity = parseQuantity(input.quantity, product.unit);
       const comment = parseComment(input.comment);
+      if (product.archivedAt !== null) throw new MovementError("product_archived");
       if (type === "write_off" && quantity > stockThousandths) {
         throw new MovementError("insufficient_stock");
       }

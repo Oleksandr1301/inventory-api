@@ -133,9 +133,11 @@ health check is the exception and keeps its own format.
 | `401`  | `unauthenticated`     | The session is missing, unknown, ended or expired    |
 | `401`  | `invalid_credentials` | Login failed: unknown username, wrong password or deactivated employee |
 | `404`  | `not_found`           | Unknown path or product, requested with a valid session |
-| `409`  | `sku_taken`           | Another product has this SKU                         |
+| `409`  | `sku_taken`           | Another product, active or archived, has this SKU    |
 | `409`  | `unit_locked`         | The unit cannot change: the product has movements    |
 | `409`  | `insufficient_stock`  | The write-off exceeds the stock                      |
+| `409`  | `stock_not_empty`     | The product to archive has stock                     |
+| `409`  | `product_archived`    | A movement cannot be recorded: the product is archived |
 | `429`  | `too_many_attempts`   | Too many failed logins; try again later              |
 | `500`  | `internal_error`      | Unexpected error; details are only in the server log |
 
@@ -198,14 +200,16 @@ Behind a reverse proxy, set `TRUST_PROXY` (see [Configuration](#configuration)).
 
 ## Products
 
-All employees can create, see and change products. Every endpoint needs a session.
+All employees can create, see, change, archive and unarchive products. Every endpoint needs a session.
 
 | Request               | Success                                                          |
 | --------------------- | ---------------------------------------------------------------- |
 | `POST /products`      | `201` with the product. Takes `sku`, `name` and `unit`           |
-| `GET /products`       | `200 {"products":[...]}` with all products                       |
-| `GET /products/:id`   | `200` with the product                                           |
+| `GET /products`       | `200 {"products":[...]}` with all active products, or with [archived ones](#archiving) |
+| `GET /products/:id`   | `200` with the product, active or archived                       |
 | `PATCH /products/:id` | `200` with the product. Takes at least one of `sku`, `name`, `unit` |
+| `POST /products/:id/archive` | `200` with the [archived](#archiving) product             |
+| `POST /products/:id/unarchive` | `200` with the active product                           |
 
 ```sh
 curl -i http://localhost:3000/products \
@@ -228,20 +232,40 @@ A product looks like this:
   once the product has movements; sending the current unit is still accepted.
 - `stock`: the receipts minus the write-offs, `0` for a new product. It cannot be set; record a
   [movement](#receipts-and-write-offs) instead.
-- `archived` is always `false` for now. It cannot be set.
+- `archived`: whether the product is [archived](#archiving). It cannot be set directly.
 
 The list includes products with zero stock. It is sorted by name in Ukrainian alphabetical order, then by `id`.
 
 Errors:
 
-- `400 {"error":"invalid_request"}`: malformed JSON, a missing or invalid field, or a change
-  without any of the three fields. Other fields are ignored.
+- `400 {"error":"invalid_request"}`: malformed JSON, a missing or invalid field, a change
+  without any of the three fields, or an invalid `archived` filter. Other fields are ignored.
 - `401 {"error":"unauthenticated"}`: no valid session.
 - `404 {"error":"not_found"}`: there is no such product, or its `id` is malformed.
-- `409 {"error":"sku_taken"}`: another product has this SKU.
+- `409 {"error":"sku_taken"}`: another product, active or archived, has this SKU.
 - `409 {"error":"unit_locked"}`: the unit would change, but the product has movements.
+- `409 {"error":"stock_not_empty"}`: the product to archive has stock.
 
 A refused request changes nothing.
+
+### Archiving
+
+Archive a product the shop no longer keeps. Only a product with zero stock can be archived.
+
+```sh
+curl -i -X POST http://localhost:3000/products/1/archive \
+  -H 'Cookie: session=<token>'
+```
+
+- `GET /products` leaves archived products out. `GET /products?archived=true` returns only
+  archived ones, in the same order. `archived=false` is the default; any other value is refused.
+- An archived product and its [history](#movement-history) can still be read, but no movements can
+  be recorded for it.
+- Its SKU stays taken. To free the SKU for another product, change it; the SKU and name of an
+  archived product can be changed as usual.
+- `POST /products/:id/unarchive` makes the product active again, with its history.
+
+Archiving an archived product or unarchiving an active one succeeds and changes nothing.
 
 ## Receipts and write-offs
 
@@ -290,6 +314,7 @@ Errors:
   fields are ignored.
 - `401 {"error":"unauthenticated"}`: no valid session.
 - `404 {"error":"not_found"}`: there is no such product, or its `id` is malformed.
+- `409 {"error":"product_archived"}`: the product is [archived](#archiving). Unarchive it first.
 - `409 {"error":"insufficient_stock"}`: the write-off exceeds the stock. Writing off the entire
   stock is allowed.
 

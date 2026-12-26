@@ -27,6 +27,7 @@ export const products = sqliteTable("products", {
   name: text().notNull(),
   unit: text({ enum: ["pcs", "kg", "l", "m"] }).notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  archivedAt: integer("archived_at", { mode: "timestamp_ms" }),
 });
 
 /** Movements are never changed or deleted. */

@@ -4,11 +4,14 @@ import { ProductError } from "../products.js";
 
 const errorResponses = {
   invalid_product: { status: 400, error: "invalid_request" },
+  invalid_filter: { status: 400, error: "invalid_request" },
   invalid_movement: { status: 400, error: "invalid_request" },
   invalid_page: { status: 400, error: "invalid_request" },
   product_not_found: { status: 404, error: "not_found" },
   sku_taken: { status: 409, error: "sku_taken" },
   unit_locked: { status: 409, error: "unit_locked" },
+  stock_not_empty: { status: 409, error: "stock_not_empty" },
+  product_archived: { status: 409, error: "product_archived" },
   insufficient_stock: { status: 409, error: "insufficient_stock" },
 } satisfies Record<ProductError["code"] | MovementError["code"], { status: number; error: string }>;
 

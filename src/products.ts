@@ -1,11 +1,17 @@
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { Db } from "./db/client.js";
 import { movements, products } from "./db/schema.js";
 import { fromThousandths } from "./quantities.js";
 
-type ProductErrorCode = "invalid_product" | "product_not_found" | "sku_taken" | "unit_locked";
+type ProductErrorCode =
+  | "invalid_product"
+  | "invalid_filter"
+  | "product_not_found"
+  | "sku_taken"
+  | "unit_locked"
+  | "stock_not_empty";
 
-/** A product operation was refused. Nothing was changed. */
+/** A product operation was refused and nothing was changed, or a list filter is invalid. */
 export class ProductError extends Error {
   constructor(readonly code: ProductErrorCode) {
     super(code);
@@ -22,10 +28,13 @@ type ProductField = "sku" | "name" | "unit";
 /** Not validated yet. */
 export type ProductInput = Partial<Record<ProductField, unknown>>;
 
+/** Query parameters. Not validated yet. */
+export type ProductFilter = Partial<Record<"archived", unknown>>;
+
 /** Returns the product as employees see it. */
-function present({ id, sku, name, unit }: Product, stockThousandths: number) {
-  // Archiving does not exist yet.
-  return { id, sku, name, unit, stock: fromThousandths(stockThousandths), archived: false };
+function present({ id, sku, name, unit, archivedAt }: Product, stockThousandths: number) {
+  const stock = fromThousandths(stockThousandths);
+  return { id, sku, name, unit, stock, archived: archivedAt !== null };
 }
 
 /** Selects products together with their stock in thousandths, calculated from movements. */
@@ -98,10 +107,22 @@ export function getProduct(db: Db, id: number) {
   return present(product, stockThousandths);
 }
 
-/** Returns all products, sorted by name in Ukrainian alphabetical order, then by id. */
-export function listProducts(db: Db) {
+/** Returns whether to list archived products. Throws a ProductError if the value is invalid. */
+function parseArchived(archived: unknown): boolean {
+  if (archived === undefined || archived === "false") return false;
+  if (archived === "true") return true;
+  throw new ProductError("invalid_filter");
+}
+
+/**
+ * Returns all active products, or all archived ones if the filter asks for them, sorted by name in
+ * Ukrainian alphabetical order, then by id. Throws a ProductError if the filter is invalid.
+ */
+export function listProducts(db: Db, filter: ProductFilter) {
+  const archived = parseArchived(filter.archived);
   // SQLite compares code points, so sort here.
   return selectWithStock(db)
+    .where(archived ? isNotNull(products.archivedAt) : isNull(products.archivedAt))
     .all()
     .sort((a, b) => ukrainian.compare(a.product.name, b.product.name) || a.product.id - b.product.id)
     .map(({ product, stockThousandths }) => present(product, stockThousandths));
@@ -139,6 +160,39 @@ export function updateProduct(db: Db, id: number, input: ProductInput) {
       }
       return present(
         tx.update(products).set(change).where(eq(products.id, id)).returning().get(),
+        stockThousandths,
+      );
+    },
+    { behavior: "immediate" },
+  );
+}
+
+/**
+ * Archives a product; an archived one stays as it is. Throws a ProductError if there is no such
+ * product or it has stock.
+ */
+export function archiveProduct(db: Db, id: number) {
+  return setArchived(db, id, true);
+}
+
+/**
+ * Unarchives a product; an active one stays as it is. Throws a ProductError if there is no such
+ * product.
+ */
+export function unarchiveProduct(db: Db, id: number) {
+  return setArchived(db, id, false);
+}
+
+function setArchived(db: Db, id: number, archived: boolean) {
+  // Immediate, so that no other process can record a movement between the checks and the change.
+  return db.transaction(
+    (tx) => {
+      const { product, stockThousandths } = findProductWithStock(tx, id);
+      if ((product.archivedAt !== null) === archived) return present(product, stockThousandths);
+      if (archived && stockThousandths !== 0) throw new ProductError("stock_not_empty");
+      const archivedAt = archived ? new Date() : null;
+      return present(
+        tx.update(products).set({ archivedAt }).where(eq(products.id, id)).returning().get(),
         stockThousandths,
       );
     },
