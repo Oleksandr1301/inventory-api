@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 (Protect every endpoint by default).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `POST /auth/logout` deletes the current session from the database, clears the cookie using its original attributes, and returns `204`.
 - [ ] After logout the old token gets `401`, while the employee's other sessions keep working.
