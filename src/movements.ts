@@ -1,12 +1,13 @@
+import { and, desc, eq, lt } from "drizzle-orm";
 import type { Db } from "./db/client.js";
-import { movements } from "./db/schema.js";
+import { employees, movements } from "./db/schema.js";
 import { findProductWithStock, type Product } from "./products.js";
 import { fromThousandths, toThousandths } from "./quantities.js";
 import type { SessionWithEmployee } from "./sessions.js";
 
-type MovementErrorCode = "invalid_movement" | "insufficient_stock";
+type MovementErrorCode = "invalid_movement" | "insufficient_stock" | "invalid_page";
 
-/** A movement was refused. Nothing was recorded. */
+/** A movement was refused and not recorded, or a requested page of movements is invalid. */
 export class MovementError extends Error {
   constructor(readonly code: MovementErrorCode) {
     super(code);
@@ -18,6 +19,9 @@ type Author = SessionWithEmployee["employee"];
 
 /** Not validated yet. */
 export type MovementInput = Partial<Record<"quantity" | "comment", unknown>>;
+
+/** Query parameters. Not validated yet. */
+export type PageInput = Partial<Record<"limit" | "before", unknown>>;
 
 /** Returns the movement as employees see it. */
 function present(
@@ -92,4 +96,49 @@ export function recordMovement(
     },
     { behavior: "immediate" },
   );
+}
+
+/** Reads a positive integer from the query. Throws a MovementError if it is anything else. */
+function parsePageNumber(value: unknown): number {
+  if (typeof value !== "string" || !/^[1-9]\d{0,14}$/.test(value)) {
+    throw new MovementError("invalid_page");
+  }
+  return Number(value);
+}
+
+function parseLimit(value: unknown): number {
+  if (value === undefined) return 50;
+  const limit = parsePageNumber(value);
+  if (limit > 200) throw new MovementError("invalid_page");
+  return limit;
+}
+
+/**
+ * Returns a page of a product's movements, newest first, and where the next page starts. Throws a
+ * ProductError if there is no such product, and a MovementError if the page is invalid.
+ */
+export function listMovements(db: Db, productId: number, page: PageInput) {
+  findProductWithStock(db, productId);
+  const limit = parseLimit(page.limit);
+  const before = page.before === undefined ? undefined : parsePageNumber(page.before);
+  // Ids only grow, so a later movement never moves the ones before this id.
+  const found = db
+    .select({ movement: movements, author: employees })
+    .from(movements)
+    .innerJoin(employees, eq(movements.employeeId, employees.id))
+    .where(
+      and(
+        eq(movements.productId, productId),
+        before === undefined ? undefined : lt(movements.id, before),
+      ),
+    )
+    .orderBy(desc(movements.id))
+    // One more than asked for, to see whether there is a next page.
+    .limit(limit + 1)
+    .all();
+  const shown = found.slice(0, limit);
+  return {
+    movements: shown.map(({ movement, author }) => present(movement, author)),
+    nextBefore: found.length > limit ? shown[shown.length - 1]!.movement.id : null,
+  };
 }

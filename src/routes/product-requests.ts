@@ -5,6 +5,7 @@ import { ProductError } from "../products.js";
 const errorResponses = {
   invalid_product: { status: 400, error: "invalid_request" },
   invalid_movement: { status: 400, error: "invalid_request" },
+  invalid_page: { status: 400, error: "invalid_request" },
   product_not_found: { status: 404, error: "not_found" },
   sku_taken: { status: 409, error: "sku_taken" },
   unit_locked: { status: 409, error: "unit_locked" },

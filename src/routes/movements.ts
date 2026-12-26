@@ -1,6 +1,6 @@
 import express, { Router, type Request } from "express";
 import type { Db } from "../db/client.js";
-import { recordMovement } from "../movements.js";
+import { listMovements, recordMovement } from "../movements.js";
 import { productErrorHandler, productId } from "./product-requests.js";
 
 /** Register it after the guard. */
@@ -17,6 +17,10 @@ export function movementsRouter(db: Db) {
     res
       .status(201)
       .json(recordMovement(db, productId(req), "write_off", req.employee, req.body ?? {}));
+  });
+
+  router.get("/products/:id/movements", (req, res) => {
+    res.json(listMovements(db, productId(req), req.query));
   });
 
   router.use(productErrorHandler);

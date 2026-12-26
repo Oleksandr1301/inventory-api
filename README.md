@@ -302,6 +302,59 @@ Movements cannot be changed or deleted. Correct a mistake with an opposite movem
 stay visible: if a receipt of 10 was recorded instead of 1, record a write-off of 9 with a comment
 such as "Correction: 1 received, not 10". Correct a mistaken write-off with a receipt.
 
+## Movement history
+
+`GET /products/:id/movements` returns the receipts and write-offs of one product, newest first.
+It needs a session.
+
+```sh
+curl -i 'http://localhost:3000/products/1/movements?limit=2' \
+  -H 'Cookie: session=<token>'
+```
+
+```json
+{
+  "movements": [
+    {
+      "id": 7,
+      "type": "write_off",
+      "quantity": 0.5,
+      "comment": "Damaged",
+      "createdAt": "2026-03-03T10:30:00.000Z",
+      "employee": {"id": 2, "username": "taras.b", "name": "Taras Bondar"}
+    },
+    {
+      "id": 4,
+      "type": "receipt",
+      "quantity": 2.5,
+      "comment": "Order 7",
+      "createdAt": "2026-03-02T09:00:00.000Z",
+      "employee": {"id": 1, "username": "olena.k", "name": "Olena Koval"}
+    }
+  ],
+  "nextBefore": 4
+}
+```
+
+Movements look the same as [when they were recorded](#receipts-and-write-offs). `employee` is
+who recorded the movement, even if they have been deactivated since. A product without movements
+returns an empty list.
+
+### Paging
+
+- `limit`: how many movements to return, 1–200. The default is 50.
+- `before`: a movement `id`. Only older movements are returned.
+
+To read the next page, send `nextBefore` from the response as `before`. On the last page
+`nextBefore` is `null`. Movements recorded in the meantime do not shift the pages: they appear only
+when you start again without `before`.
+
+Errors:
+
+- `400 {"error":"invalid_request"}`: `limit` or `before` is invalid.
+- `401 {"error":"unauthenticated"}`: no valid session.
+- `404 {"error":"not_found"}`: there is no such product, or its `id` is malformed.
+
 ## Why `allowScripts` blocks `better-sqlite3`
 
 The package ships prebuilt binaries, but npm still runs `node-gyp rebuild` for it
