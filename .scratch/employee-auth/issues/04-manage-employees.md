@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 (Protect every endpoint by default).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `npm run employee:set-password` reads the new password from the hidden, confirmed prompt and applies the same password rules as creation.
 - [ ] After a reset the old password no longer works, the new one does, and all earlier sessions get `401`.
