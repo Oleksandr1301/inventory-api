@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (Products)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] An employee can record receipts and write-offs as described in the spec's API contract. The response contains the movement, with its time and author set by the server, and the new stock.
 - [ ] The movement table ships as a generated migration. Quantities are stored as integer thousandths, and stock is not stored.
