@@ -4,7 +4,7 @@
 
 Issues and specs live as local markdown files under `.scratch/<feature-slug>/`. See `docs/agents/issue-tracker.md`.
 
-Completed features: `.scratch/employee-auth/`. Learn how they work from the code, `README.md`, `GLOSSARY.md` and `docs/adr/`; do not read their specs or tickets unless the user asks.
+Completed features: `.scratch/employee-auth/`, `.scratch/stock/`. Learn how they work from the code, `README.md`, `GLOSSARY.md` and `docs/adr/`; do not read their specs or tickets unless the user asks.
 
 ### Triage labels
 
