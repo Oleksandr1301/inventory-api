@@ -1,7 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
+import { and, eq, gt } from "drizzle-orm";
 import type { Db } from "./db/client.js";
-import { sessions } from "./db/schema.js";
+import { employees, sessions } from "./db/schema.js";
 
+export const sessionCookieName = "session";
 export const sessionLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 
 function hashToken(token: string): string {
@@ -22,3 +24,18 @@ export function createSession(db: Db, employeeId: number): string {
     .run();
   return token;
 }
+
+/** Returns the unexpired session with this token and its employee, or undefined if there is none. */
+export function findSession(db: Db, token: string) {
+  return db
+    .select({
+      session: sessions,
+      employee: { id: employees.id, username: employees.username, name: employees.name },
+    })
+    .from(sessions)
+    .innerJoin(employees, eq(sessions.employeeId, employees.id))
+    .where(and(eq(sessions.tokenHash, hashToken(token)), gt(sessions.expiresAt, new Date())))
+    .get();
+}
+
+export type SessionWithEmployee = NonNullable<ReturnType<typeof findSession>>;

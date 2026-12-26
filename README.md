@@ -1,6 +1,7 @@
 # inventory-api
 
-Inventory API for a small shop. Employees can log in; there is no inventory functionality yet.
+Inventory API for a small shop. Employees can log in and see who they are;
+there is no inventory functionality yet.
 
 Stack: TypeScript, Express, Drizzle ORM, SQLite (`better-sqlite3`).
 
@@ -67,6 +68,42 @@ stops the server at startup. When it is `true`, browsers send the session cookie
 returns `200`, but the browser may silently drop the cookie. Set it to `false` only for
 local development.
 
+## Authentication
+
+Every endpoint requires a session unless it is explicitly public. The only public endpoints
+are `GET /health` and `POST /auth/login`. Clients authenticate with the `session` cookie
+that login sets. A session ends exactly seven days after login; using it does not extend it.
+
+Without a valid session, every other path returns `401 {"error":"unauthenticated"}`, even if
+the path does not exist or the request body is malformed. With a valid session, an unknown
+path returns `404 {"error":"not_found"}`.
+
+### Adding a route
+
+The order of registration in `src/app.ts` decides whether a route is protected:
+
+- **Protected** (the usual case): register the router after `requireSession` and before
+  `notFoundHandler`. Nothing else is needed. Handlers can read `req.employee` and `req.session`.
+- **Public**: register the router before `requireSession`. `req.employee` and `req.session` are
+  not set there, although their types do not show it.
+
+Do not register a body parser such as `express.json()` for the whole app before the guard. Add
+it to the routes that need it, as login does. `GET` routes must never change data: together with
+`SameSite=Lax`, this is the protection against CSRF.
+
+## Errors
+
+Errors are JSON objects with a single `error` code, for example `{"error":"not_found"}`. The
+health check is the exception and keeps its own format.
+
+| Status | `error`               | Meaning                                              |
+| ------ | --------------------- | ---------------------------------------------------- |
+| `400`  | `invalid_request`     | The request is invalid, for example malformed JSON   |
+| `401`  | `unauthenticated`     | The session is missing, unknown or expired           |
+| `401`  | `invalid_credentials` | Login failed: unknown username or wrong password     |
+| `404`  | `not_found`           | Unknown path, requested with a valid session         |
+| `500`  | `internal_error`      | Unexpected error; details are only in the server log |
+
 ## Health check
 
 `GET /health` runs `SELECT 1` against the database.
@@ -91,6 +128,13 @@ curl -i http://localhost:3000/auth/login \
 - `500 {"error":"internal_error"}`: unexpected error; details are only in the server log.
 
 An employee can have several sessions at once.
+
+## Current employee
+
+`GET /auth/me` returns the logged-in employee:
+
+- `200 {"id":1,"username":"olena.k","name":"Olena Koval"}`
+- `401 {"error":"unauthenticated"}`: no valid session.
 
 ## Why `allowScripts` blocks `better-sqlite3`
 

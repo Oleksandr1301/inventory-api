@@ -1,7 +1,7 @@
 import express, { Router } from "express";
 import type { Db } from "../db/client.js";
 import { verifyCredentials } from "../employees.js";
-import { createSession, sessionLifetimeMs } from "../sessions.js";
+import { createSession, sessionCookieName, sessionLifetimeMs } from "../sessions.js";
 
 export function loginRouter(db: Db, { cookieSecure }: { cookieSecure: boolean }) {
   const router = Router();
@@ -19,7 +19,7 @@ export function loginRouter(db: Db, { cookieSecure }: { cookieSecure: boolean })
       return;
     }
 
-    res.cookie("session", createSession(db, employee.id), {
+    res.cookie(sessionCookieName, createSession(db, employee.id), {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
@@ -27,6 +27,18 @@ export function loginRouter(db: Db, { cookieSecure }: { cookieSecure: boolean })
       secure: cookieSecure,
     });
     res.json({ id: employee.id, username: employee.username, name: employee.name });
+  });
+
+  return router;
+}
+
+/** Register it after the guard. */
+export function currentEmployeeRouter() {
+  const router = Router();
+
+  router.get("/auth/me", (req, res) => {
+    const { id, username, name } = req.employee;
+    res.json({ id, username, name });
   });
 
   return router;
