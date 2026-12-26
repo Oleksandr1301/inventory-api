@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 (Receipts and write-offs)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] An employee can archive and unarchive a product as described in the spec's API contract. The schema change ships as a generated migration.
 - [ ] Archiving a product with stock is refused with `stock_not_empty`. The check and the change run in one immediate transaction (checked in code review).
