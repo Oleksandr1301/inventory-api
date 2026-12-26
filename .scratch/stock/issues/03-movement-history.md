@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 (Receipts and write-offs)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] An employee can read a product's movements as described in the spec's API contract. Each has its type, quantity, comment, time and author, in the same form as when it was recorded.
 - [ ] Only movements of the requested product are returned. A product without movements returns an empty list.
