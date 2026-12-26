@@ -104,4 +104,44 @@ describe("changing a product", () => {
       expect(response.body).toEqual({ error: "not_found" });
     }
   });
+
+  describe("with movements", () => {
+    beforeEach(async () => {
+      // The stock is zero again, but the movements remain.
+      for (const kind of ["receipts", "write-offs"]) {
+        const response = await request(app)
+          .post(`/products/${product.id}/${kind}`)
+          .set("Cookie", cookie)
+          .send({ quantity: 2 });
+        expect(response.status).toBe(201);
+      }
+    });
+
+    it("refuses another unit and changes nothing", async () => {
+      const response = await patch(product.id, { sku: "CD-2", name: "Milk", unit: "l" });
+
+      expect(response.status).toBe(409);
+      expect(response.body).toEqual({ error: "unit_locked" });
+      expect(await read(product.id)).toEqual(product);
+    });
+
+    it("accepts the current unit, another SKU and another name, and shows the stock", async () => {
+      await request(app)
+        .post(`/products/${product.id}/receipts`)
+        .set("Cookie", cookie)
+        .send({ quantity: 1.5 });
+      const change = { sku: "CD-2", name: "Milk", unit: "kg" };
+
+      const response = await patch(product.id, change);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ ...product, ...change, stock: 1.5 });
+    });
+
+    it("still changes the unit of another product", async () => {
+      const other = await create({ sku: "OTHER" });
+
+      expect((await patch(other.id, { unit: "l" })).body).toEqual({ ...other, unit: "l" });
+    });
+  });
 });

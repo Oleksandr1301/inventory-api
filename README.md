@@ -1,7 +1,7 @@
 # inventory-api
 
-Inventory API for a small shop. Employees log in and keep the list of products in the
-warehouse. Movements cannot be recorded yet, so every product has zero stock.
+Inventory API for a small shop. Employees log in, keep the list of products in the
+warehouse, and record receipts and write-offs. The stock is calculated from these movements.
 
 Stack: TypeScript, Express, Drizzle ORM, SQLite (`better-sqlite3`).
 
@@ -134,6 +134,8 @@ health check is the exception and keeps its own format.
 | `401`  | `invalid_credentials` | Login failed: unknown username, wrong password or deactivated employee |
 | `404`  | `not_found`           | Unknown path or product, requested with a valid session |
 | `409`  | `sku_taken`           | Another product has this SKU                         |
+| `409`  | `unit_locked`         | The unit cannot change: the product has movements    |
+| `409`  | `insufficient_stock`  | The write-off exceeds the stock                      |
 | `429`  | `too_many_attempts`   | Too many failed logins; try again later              |
 | `500`  | `internal_error`      | Unexpected error; details are only in the server log |
 
@@ -222,10 +224,13 @@ A product looks like this:
   unique, and letter case is ignored: it is stored and returned in upper case. Cyrillic and
   Latin letters that look alike make different SKUs.
 - `name`: 1–200 characters after surrounding spaces are removed. Products may share a name.
-- `unit`: `pcs` (pieces), `kg` (kilograms), `l` (litres) or `m` (metres).
-- `stock` and `archived` are always `0` and `false` for now. They cannot be set.
+- `unit`: `pcs` (pieces), `kg` (kilograms), `l` (litres) or `m` (metres). It cannot be changed
+  once the product has movements; sending the current unit is still accepted.
+- `stock`: the receipts minus the write-offs, `0` for a new product. It cannot be set; record a
+  [movement](#receipts-and-write-offs) instead.
+- `archived` is always `false` for now. It cannot be set.
 
-The list is sorted by name in Ukrainian alphabetical order, then by `id`.
+The list includes products with zero stock. It is sorted by name in Ukrainian alphabetical order, then by `id`.
 
 Errors:
 
@@ -234,8 +239,68 @@ Errors:
 - `401 {"error":"unauthenticated"}`: no valid session.
 - `404 {"error":"not_found"}`: there is no such product, or its `id` is malformed.
 - `409 {"error":"sku_taken"}`: another product has this SKU.
+- `409 {"error":"unit_locked"}`: the unit would change, but the product has movements.
 
 A refused request changes nothing.
+
+## Receipts and write-offs
+
+A receipt increases the stock of a product, and a write-off decreases it, whatever the reason:
+sale, damage or loss. All employees can record both. Every endpoint needs a session.
+
+| Request                         | Success                                    |
+| ------------------------------- | ------------------------------------------ |
+| `POST /products/:id/receipts`   | `201` with the movement and the new stock  |
+| `POST /products/:id/write-offs` | `201` with the movement and the new stock  |
+
+Both take `quantity` and an optional `comment`:
+
+```sh
+curl -i http://localhost:3000/products/1/receipts \
+  -H 'Cookie: session=<token>' \
+  -H 'Content-Type: application/json' \
+  -d '{"quantity":2.5,"comment":"Order 7"}'
+```
+
+```json
+{
+  "movement": {
+    "id": 1,
+    "type": "receipt",
+    "quantity": 2.5,
+    "comment": "Order 7",
+    "createdAt": "2026-03-02T09:00:00.000Z",
+    "employee": {"id": 1, "username": "olena.k", "name": "Olena Koval"}
+  },
+  "stock": 2.5
+}
+```
+
+- `type`: `receipt` or `write_off`.
+- `quantity`: a number greater than 0 and at most 1,000,000, in the product's unit. It must be
+  whole for `pcs` and have at most three decimal places for other units. A more precise quantity
+  is refused, not rounded.
+- `comment`: at most 500 characters after surrounding spaces are removed. A missing, blank or
+  `null` comment is returned as `null`.
+- `createdAt` (UTC) and `employee` are set by the server and cannot be sent.
+
+Errors:
+
+- `400 {"error":"invalid_request"}`: malformed JSON, or an invalid `quantity` or `comment`. Other
+  fields are ignored.
+- `401 {"error":"unauthenticated"}`: no valid session.
+- `404 {"error":"not_found"}`: there is no such product, or its `id` is malformed.
+- `409 {"error":"insufficient_stock"}`: the write-off exceeds the stock. Writing off the entire
+  stock is allowed.
+
+A refused request records nothing. A repeated request records a second movement, so check the
+stock before retrying after a network failure.
+
+### Correcting a mistake
+
+Movements cannot be changed or deleted. Correct a mistake with an opposite movement, so that both
+stay visible: if a receipt of 10 was recorded instead of 1, record a write-off of 9 with a comment
+such as "Correction: 1 received, not 10". Correct a mistaken write-off with a receipt.
 
 ## Why `allowScripts` blocks `better-sqlite3`
 

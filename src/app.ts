@@ -4,6 +4,7 @@ import type { Db } from "./db/client.js";
 import { errorHandler, notFoundHandler } from "./errors.js";
 import { currentEmployeeRouter, loginRouter, logoutRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
+import { movementsRouter } from "./routes/movements.js";
 import { productsRouter } from "./routes/products.js";
 
 export interface AppSettings {
@@ -26,6 +27,7 @@ export function createApp(db: Db, { cookieSecure = true, trustProxy = 0 }: AppSe
   app.use(currentEmployeeRouter());
   app.use(logoutRouter(db, { cookieSecure }));
   app.use(productsRouter(db));
+  app.use(movementsRouter(db));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

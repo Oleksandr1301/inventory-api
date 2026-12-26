@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const employees = sqliteTable("employees", {
   id: integer().primaryKey({ autoIncrement: true }),
@@ -28,3 +28,24 @@ export const products = sqliteTable("products", {
   unit: text({ enum: ["pcs", "kg", "l", "m"] }).notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
+
+/** Movements are never changed or deleted. */
+export const movements = sqliteTable(
+  "movements",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    type: text({ enum: ["receipt", "write_off"] }).notNull(),
+    /** In thousandths of the product's unit. Always positive. */
+    quantity: integer().notNull(),
+    comment: text(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    /** Who recorded it. */
+    employeeId: integer("employee_id")
+      .notNull()
+      .references(() => employees.id),
+  },
+  (table) => [index("movements_product_id_index").on(table.productId)],
+);
