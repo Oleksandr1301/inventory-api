@@ -1,7 +1,7 @@
 # inventory-api
 
-Inventory API for a small shop. Employees can log in, see who they are and log out;
-there is no inventory functionality yet.
+Inventory API for a small shop. Employees log in and keep the list of products in the
+warehouse. Movements cannot be recorded yet, so every product has zero stock.
 
 Stack: TypeScript, Express, Drizzle ORM, SQLite (`better-sqlite3`).
 
@@ -132,7 +132,8 @@ health check is the exception and keeps its own format.
 | `400`  | `invalid_request`     | The request is invalid, for example malformed JSON   |
 | `401`  | `unauthenticated`     | The session is missing, unknown, ended or expired    |
 | `401`  | `invalid_credentials` | Login failed: unknown username, wrong password or deactivated employee |
-| `404`  | `not_found`           | Unknown path, requested with a valid session         |
+| `404`  | `not_found`           | Unknown path or product, requested with a valid session |
+| `409`  | `sku_taken`           | Another product has this SKU                         |
 | `429`  | `too_many_attempts`   | Too many failed logins; try again later              |
 | `500`  | `internal_error`      | Unexpected error; details are only in the server log |
 
@@ -192,6 +193,49 @@ Behind a reverse proxy, set `TRUST_PROXY` (see [Configuration](#configuration)).
 
 - `200 {"id":1,"username":"olena.k","name":"Olena Koval"}`
 - `401 {"error":"unauthenticated"}`: no valid session.
+
+## Products
+
+All employees can create, see and change products. Every endpoint needs a session.
+
+| Request               | Success                                                          |
+| --------------------- | ---------------------------------------------------------------- |
+| `POST /products`      | `201` with the product. Takes `sku`, `name` and `unit`           |
+| `GET /products`       | `200 {"products":[...]}` with all products                       |
+| `GET /products/:id`   | `200` with the product                                           |
+| `PATCH /products/:id` | `200` with the product. Takes at least one of `sku`, `name`, `unit` |
+
+```sh
+curl -i http://localhost:3000/products \
+  -H 'Cookie: session=<token>' \
+  -H 'Content-Type: application/json' \
+  -d '{"sku":"tea-01","name":"Green tea","unit":"kg"}'
+```
+
+A product looks like this:
+
+```json
+{"id":1,"sku":"TEA-01","name":"Green tea","unit":"kg","stock":0,"archived":false}
+```
+
+- `sku`: 1–64 characters: letters of any alphabet, digits, `.`, `_`, `-`, `/`; no spaces. It is
+  unique, and letter case is ignored: it is stored and returned in upper case. Cyrillic and
+  Latin letters that look alike make different SKUs.
+- `name`: 1–200 characters after surrounding spaces are removed. Products may share a name.
+- `unit`: `pcs` (pieces), `kg` (kilograms), `l` (litres) or `m` (metres).
+- `stock` and `archived` are always `0` and `false` for now. They cannot be set.
+
+The list is sorted by name in Ukrainian alphabetical order, then by `id`.
+
+Errors:
+
+- `400 {"error":"invalid_request"}`: malformed JSON, a missing or invalid field, or a change
+  without any of the three fields. Other fields are ignored.
+- `401 {"error":"unauthenticated"}`: no valid session.
+- `404 {"error":"not_found"}`: there is no such product, or its `id` is malformed.
+- `409 {"error":"sku_taken"}`: another product has this SKU.
+
+A refused request changes nothing.
 
 ## Why `allowScripts` blocks `better-sqlite3`
 

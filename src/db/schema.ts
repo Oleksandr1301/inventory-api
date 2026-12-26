@@ -19,3 +19,12 @@ export const sessions = sqliteTable("sessions", {
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
 });
+
+export const products = sqliteTable("products", {
+  id: integer().primaryKey({ autoIncrement: true }),
+  /** Always in the stored form: Unicode NFC, upper case. */
+  sku: text().notNull().unique(),
+  name: text().notNull(),
+  unit: text({ enum: ["pcs", "kg", "l", "m"] }).notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});

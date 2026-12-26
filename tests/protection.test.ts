@@ -3,16 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import type { Db } from "../src/db/client.js";
 import { createEmployee } from "../src/employees.js";
+import { credentials, logIn } from "./log-in.js";
 import { createTestDb } from "./test-db.js";
-
-const credentials = { username: "olena.k", password: "correct horse battery" };
-
-/** Logs in and returns the value for the Cookie header. */
-async function logIn(app: ReturnType<typeof createApp>): Promise<string> {
-  const response = await request(app).post("/auth/login").send(credentials);
-  expect(response.status).toBe(200);
-  return response.headers["set-cookie"][0].split(";")[0];
-}
 
 describe("protection by default", () => {
   let db: Db;
